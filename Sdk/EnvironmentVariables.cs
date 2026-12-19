@@ -3,6 +3,7 @@ namespace Xunit.Internal
 	internal static class EnvironmentVariables
 	{
 		public const string AssertEquivalentMaxDepth = "XUNIT_ASSERT_EQUIVALENT_MAX_DEPTH";
+		public const string CrashDetectionSinkTimeoutMilliseconds = "XUNIT_CRASH_DETECTION_SINK_TIMEOUT_MS";
 		public const string HidePassingOutputDiagnostics = "XUNIT_HIDE_PASSING_OUTPUT_DIAGNOSTICS";
 		public const string PrintMaxEnumerableLength = "XUNIT_PRINT_MAX_ENUMERABLE_LENGTH";
 		public const string PrintMaxObjectDepth = "XUNIT_PRINT_MAX_OBJECT_DEPTH";
