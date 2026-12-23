@@ -62,6 +62,26 @@ namespace Xunit.Sdk
 		static readonly Lazy<int> maxStringLength = new Lazy<int>(
 			() => GetEnvironmentValue(EnvironmentVariables.PrintMaxStringLength, EnvironmentVariables.Defaults.PrintMaxStringLength));
 		static readonly AsyncLocal<int?> maxStringLengthOverride = new AsyncLocal<int?>();
+#if !XUNIT_AOT && !NET11_0_OR_GREATER
+#if XUNIT_NULLABLE
+		static readonly Type? iUnionType =
+#else
+		static readonly Type iUnionType =
+#endif
+			Type.GetType("System.Runtime.CompilerServices.IUnion")
+			// Fall back to loaded-assembly lookup to support polyfilling the union types
+			?? AppDomain
+				.CurrentDomain
+				.GetAssemblies()
+				.Where(a => !a.IsDynamic)
+				.Select(a => a.GetType("System.Runtime.CompilerServices.IUnion"))
+				.FirstOrDefault(t => t != null);
+#if XUNIT_NULLABLE
+		static readonly PropertyInfo? iUnionValue = iUnionType?.GetProperty("Value");
+#else
+		static readonly PropertyInfo iUnionValue = iUnionType?.GetProperty("Value");
+#endif
+#endif
 
 		internal static readonly string EllipsisInBrackets = "[" + new string((char)0x00B7, 3) + "]";
 
@@ -217,6 +237,14 @@ namespace Xunit.Sdk
 			try
 			{
 				var type = value.GetType();
+
+#if NET11_0_OR_GREATER
+				if (value is IUnion u)
+					return FormatUnionValue(u.Value);
+#elif !XUNIT_AOT
+				if (iUnionType != null && iUnionValue != null && iUnionType.IsAssignableFrom(type))
+					return FormatUnionValue(iUnionValue.GetValue(value));
+#endif
 
 				if (type.IsEnum)
 					return FormatEnumValue(value);
@@ -477,6 +505,20 @@ namespace Xunit.Sdk
 
 			return result + arraySuffix;
 		}
+
+#if XUNIT_NULLABLE
+		static string FormatUnionValue(object? value) =>
+#else
+		static string FormatUnionValue(object value) =>
+#endif
+			value is null
+				? "null"
+				: string.Format(
+					CultureInfo.CurrentCulture,
+					"{0} {{ {1} }}",
+					FormatTypeName(value.GetType()),
+					Format(value)
+				);
 
 		static int GetEnvironmentValue(
 			string environmentVariableName,
